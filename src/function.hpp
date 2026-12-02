@@ -146,8 +146,10 @@ namespace broma {
 		template <typename T>
 		static void apply(T& input, Root* root, ScratchData* scratch) {
 			scratch->wip_attributes = Attributes();
+			// attributes inherited from class
 			scratch->wip_attributes.links = scratch->wip_class.attributes.links;
 			scratch->wip_attributes.missing = scratch->wip_class.attributes.missing;
+			scratch->wip_attributes.unhookable = scratch->wip_class.attributes.unhookable;
 
 			scratch->wip_mem_fn_proto = MemberFunctionProto();
 		}

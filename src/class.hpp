@@ -57,7 +57,7 @@ namespace broma {
 
 	struct superclass_statement :
 	seq<
-	    opt<tagged_platform<superclass_statement>>,
+		opt<tagged_platform<superclass_statement>>,
 		sep,
 		tagged_rule<superclass_statement, qualified>
 	> {};
@@ -87,7 +87,7 @@ namespace broma {
 
 	template <>
 	struct run_action<tagged_platform<superclass_statement>> {
-	    template <typename T>
+		template <typename T>
 		static void apply(T& input, Root* root, ScratchData* scratch) {
 			scratch->wip_superclass.platform = str_to_platform(input.string());
 		}
@@ -95,9 +95,9 @@ namespace broma {
 
 	template <>
 	struct run_action<tagged_rule<superclass_statement, qualified>> {
-	    template <typename T>
+		template <typename T>
 		static void apply(T& input, Root* root, ScratchData* scratch) {
-		    if (scratch->wip_class.name == input.string()) {
+			if (scratch->wip_class.name == input.string()) {
 				scratch->error("class " + input.string() + " subclasses itself", input.position());
 				return;
 			}
