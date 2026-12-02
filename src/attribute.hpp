@@ -33,20 +33,53 @@ namespace broma {
 	template <typename Attribute>
 	struct platform_list : seq<
 		sep,
-		list<opt<
-			sep,
-			tagged_platform<Attribute>,
-			sep
-		>, one<','>>,
+		list<
+			opt<
+				sep,
+				tagged_platform<Attribute>,
+				sep
+			>,
+			one<','>
+		>,
 		sep
 	> {};
 
-	struct link_attribute : basic_attribute<TAO_PEGTL_KEYWORD("link"), tagged_rule<link_attribute,
-		seq<
-			rule_begin<link_attribute>,
-			opt<platform_list<link_attribute>>
-		>
-	>> {};
+	/// @brief Rule tag for platforms written with a leading '!' (subtracted in the final set).
+	template <typename Attribute>
+	struct negated {};
+
+	/// @brief Rule tag for an empty platform list, e.g. `[[link()]]`.
+	template <typename Attribute>
+	struct attribute_reset : success {};
+
+	/// @brief A platform, or a platform with a leading '!' to remove it.
+	template <typename Attribute>
+	struct platform_item : sor<
+		if_must<one<'!'>, sep, tagged_platform<negated<Attribute>>>,
+		tagged_platform<Attribute>
+	> {};
+
+	template <typename Attribute>
+	struct negatable_platform_list : seq<
+		sep,
+		list<opt<sep, platform_item<Attribute>, sep>, one<','>>,
+		sep
+	> {};
+
+	template <typename Name, typename Attribute>
+	struct platform_attribute : seq<
+		Name,
+		one<'('>,
+		sep,
+		if_then_else<
+			at<one<')'>>,
+			attribute_reset<Attribute>,
+			negatable_platform_list<Attribute>
+		>,
+		one<')'>
+	> {};
+
+	struct link_attribute : platform_attribute<TAO_PEGTL_KEYWORD("link"), link_attribute> {};
 
 	struct missing_attribute : basic_attribute<TAO_PEGTL_KEYWORD("missing"), tagged_rule<missing_attribute,
 		seq<
@@ -55,12 +88,7 @@ namespace broma {
 		>
 	>> {};
 
-	struct unhookable_attribute : basic_attribute<TAO_PEGTL_KEYWORD("unhookable"), tagged_rule<unhookable_attribute,
-		seq<
-			rule_begin<unhookable_attribute>,
-			opt<platform_list<unhookable_attribute>>
-		>
-	>> {};
+	struct unhookable_attribute : platform_attribute<TAO_PEGTL_KEYWORD("unhookable"), unhookable_attribute> {};
 
 	struct since_attribute : basic_attribute<TAO_PEGTL_KEYWORD("since"), tagged_rule<since_attribute, string_literal>> {};
 
@@ -68,9 +96,10 @@ namespace broma {
 		list<seq<sep, tagged_rule<renamed_from_attribute, identifier>, sep>, one<','>>
 	> {};
 
-	/// @brief All allowed C++ attributes.
+	/// @brief All allowed Broma attributes as `[[attr(...)]]`.
 	///
-	/// Currently, this includes the `docs(...)`, `depends(...)`, `link(...)` and `missing(...)` attributes.
+	/// Includes the following as of current:
+	/// `depends(...)`, `link(...)`, `missing(...)`, `since(...)`, `renamed_from(...)`, `unhookable(...)`.
 	struct attribute_normal :
 		seq<
 			ascii::string<'[', '['>,
@@ -119,10 +148,10 @@ namespace broma {
 	// link
 
 	template <>
-	struct run_action<rule_begin<link_attribute>> {
+	struct run_action<attribute_reset<link_attribute>> {
 		template <typename T>
 		static void apply(T& input, Root* root, ScratchData* scratch) {
-			// no reset
+			scratch->wip_attributes.links = Platform::None;
 		}
 	};
 
@@ -131,6 +160,14 @@ namespace broma {
 		template <typename T>
 		static void apply(T& input, Root* root, ScratchData* scratch) {
 			scratch->wip_attributes.links |= str_to_platform(input.string());
+		}
+	};
+
+	template <>
+	struct run_action<tagged_platform<negated<link_attribute>>> {
+		template <typename T>
+		static void apply(T& input, Root* root, ScratchData* scratch) {
+			scratch->wip_attributes.links &= ~str_to_platform(input.string());
 		}
 	};
 
@@ -155,10 +192,10 @@ namespace broma {
 	// unhookable
 
 	template <>
-	struct run_action<rule_begin<unhookable_attribute>> {
+	struct run_action<attribute_reset<unhookable_attribute>> {
 		template <typename T>
 		static void apply(T& input, Root* root, ScratchData* scratch) {
-			// no reset
+			scratch->wip_attributes.unhookable = Platform::None;
 		}
 	};
 
@@ -167,6 +204,14 @@ namespace broma {
 		template <typename T>
 		static void apply(T& input, Root* root, ScratchData* scratch) {
 			scratch->wip_attributes.unhookable |= str_to_platform(input.string());
+		}
+	};
+
+	template <>
+	struct run_action<tagged_platform<negated<unhookable_attribute>>> {
+		template <typename T>
+		static void apply(T& input, Root* root, ScratchData* scratch) {
+			scratch->wip_attributes.unhookable &= ~str_to_platform(input.string());
 		}
 	};
 
