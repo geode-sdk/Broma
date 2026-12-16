@@ -62,6 +62,13 @@ namespace broma {
 		>
 	>> {};
 
+	struct no_ref_attribute : basic_attribute<TAO_PEGTL_KEYWORD("no_ref"), tagged_rule<no_ref_attribute,
+		seq<
+			rule_begin<no_ref_attribute>,
+			opt<platform_list<no_ref_attribute>>
+		>
+	>> {};
+
 	struct since_attribute : basic_attribute<TAO_PEGTL_KEYWORD("since"), tagged_rule<since_attribute, string_literal>> {};
 
 	struct renamed_from_attribute : basic_attribute<TAO_PEGTL_KEYWORD("renamed_from"),
@@ -80,7 +87,7 @@ namespace broma {
 				list<
 					seq<
 						sep,
-						sor<depends_attribute, link_attribute, missing_attribute, since_attribute, renamed_from_attribute, unhookable_attribute>,
+						sor<depends_attribute, link_attribute, missing_attribute, since_attribute, renamed_from_attribute, unhookable_attribute, no_ref_attribute>,
 						sep
 					>,
 					one<','>
@@ -167,6 +174,24 @@ namespace broma {
 		template <typename T>
 		static void apply(T& input, Root* root, ScratchData* scratch) {
 			scratch->wip_attributes.unhookable |= str_to_platform(input.string());
+		}
+	};
+
+	// no_ref
+
+	template <>
+	struct run_action<rule_begin<no_ref_attribute>> {
+		template <typename T>
+		static void apply(T& input, Root* root, ScratchData* scratch) {
+			// no reset
+		}
+	};
+
+	template <>
+	struct run_action<tagged_platform<no_ref_attribute>> {
+		template <typename T>
+		static void apply(T& input, Root* root, ScratchData* scratch) {
+			scratch->wip_attributes.no_ref |= str_to_platform(input.string());
 		}
 	};
 
